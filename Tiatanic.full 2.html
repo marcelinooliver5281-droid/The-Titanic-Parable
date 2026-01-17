@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta http-equiv="content-type" content="text/html; charset=utf-8"/>
+	<title></title>
+	<meta name="generator" content="LibreOffice 25.8.4.2 (Linux)"/>
+	<meta name="created" content="00:00:00"/>
+	<meta name="changed" content="00:00:00"/>
+	<style type="text/css">
+		@page { size: 8.27in 11.69in; margin: 0.79in }
+		p { margin-bottom: 0.1in; line-height: 115%; background: transparent }
+		pre { font-size: 10pt; font-family: "Liberation Mono", monospace; background: transparent }
+	</style>
+</head>
+<body lang="en-US" link="#000080" vlink="#800000" dir="ltr"><pre>&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;title&gt;The Titanic Parable&lt;/title&gt;
+&lt;style&gt;
+body { font-family: monospace; background:#111; color:#eee; padding:20px; }
+#output { white-space: pre-line; max-height:80vh; overflow-y:auto; border:1px solid #555; padding:10px; margin-bottom:10px; }
+#input { width:100%; padding:5px; font-family: monospace; }
+button { padding:5px 10px; margin-top:5px; font-family: monospace; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;h1&gt;The Titanic Parable&lt;/h1&gt;
+&lt;div id=&quot;output&quot;&gt;&lt;/div&gt;
+&lt;input type=&quot;text&quot; id=&quot;input&quot; placeholder=&quot;Type command...&quot; autofocus /&gt;
+&lt;button onclick=&quot;submitCommand()&quot;&gt;Enter&lt;/button&gt;
+
+&lt;script&gt;
+/* ---------------- Utilities ---------------- */
+let outputDiv = document.getElementById(&quot;output&quot;);
+let inputBox = document.getElementById(&quot;input&quot;);
+
+function slowPrint(text, delay=20, callback=null){
+    let i=0;
+    function step(){
+        if(i&lt;text.length){
+            outputDiv.innerText += text[i];
+            outputDiv.scrollTop = outputDiv.scrollHeight;
+            i++;
+            setTimeout(step, delay);
+        }else{
+            outputDiv.innerText += &quot;\n&quot;;
+            if(callback) callback();
+        }
+    }
+    step();
+}
+
+function print(text){ 
+    outputDiv.innerText += text + &quot;\n&quot;; 
+    outputDiv.scrollTop = outputDiv.scrollHeight; 
+}
+
+/* ---------------- Player ---------------- */
+let player = {
+    name: &quot;Tally&quot;,
+    hp: 20,
+    location: &quot;room_1&quot;,
+    inventory: [],
+    asleep: false
+};
+
+/* ---------------- Game State ---------------- */
+let awaitingMove=false;
+let awaitingFight=null;
+let awaitingSleep=false;
+let awaitingCalamity=false;
+let awaitingCalamityChoice=false;
+let awaitingTrueEnding=false;
+
+/* ---------------- Items ---------------- */
+function takeItem(item){
+    player.inventory.push(item);
+    print(`You picked up ${item}.`);
+}
+
+function checkInventory(){
+    if(player.inventory.length&gt;0) print(&quot;Inventory: &quot; + player.inventory.join(&quot;, &quot;));
+    else print(&quot;Your inventory is empty.&quot;);
+}
+
+/* ---------------- Silly actions ---------------- */
+function performSillyAction(){
+    let reactions = [
+        &quot;The narrator groans. 'Really, Tally?'&quot;,
+        &quot;You hear a faint sigh from the walls.&quot;,
+        &quot;You feel mildly productive. The narrator disagrees.&quot;,
+        &quot;'Silly, yes. Useful, no.' whispers a voice.&quot;
+    ];
+    print(reactions[Math.floor(Math.random()*reactions.length)]);
+}
+
+/* ---------------- Locations ---------------- */
+let locations = {
+room_1:{name:&quot;First-Class Cabin 1&quot;, desc:&quot;A luxurious first-class cabin, gold lamps glowing.&quot;, exits:{hallway_1:&quot;north&quot;}, items:[&quot;letter&quot;], npcs:[]},
+room_2:{name:&quot;First-Class Cabin 2&quot;, desc:&quot;Another lavish cabin, curtains swaying.&quot;, exits:{hallway_1:&quot;north&quot;}, items:[], npcs:[&quot;passenger2&quot;]},
+cabin_3:{name:&quot;Cabin 3&quot;, desc:&quot;Small, tidy cabin.&quot;, exits:{hallway_2:&quot;north&quot;}, items:[], npcs:[&quot;passenger3&quot;]},
+cabin_4:{name:&quot;Cabin 4&quot;, desc:&quot;Cozy cabin, faint scent of polish.&quot;, exits:{hallway_2:&quot;south&quot;}, items:[], npcs:[]},
+hallway_1:{name:&quot;Grand Hallway&quot;, desc:&quot;Shiny wooden floors, paintings line the walls.&quot;, exits:{room_1:&quot;south&quot;, room_2:&quot;south&quot;, deck_1:&quot;east&quot;, dining_room:&quot;north&quot;, captains_cabin:&quot;northwest&quot;, radio_room:&quot;northeast&quot;}, items:[], npcs:[]},
+hallway_2:{name:&quot;Upper Hallway&quot;, desc:&quot;Quiet, dimly lit corridor.&quot;, exits:{cabin_3:&quot;south&quot;, cabin_4:&quot;north&quot;, staircase_2:&quot;east&quot;, library:&quot;west&quot;, ballroom:&quot;north&quot;}, items:[], npcs:[]},
+deck_1:{name:&quot;Main Deck&quot;, desc:&quot;The ocean sparkles in the moonlight.&quot;, exits:{hallway_1:&quot;west&quot;, deck_2:&quot;north&quot;}, items:[], npcs:[&quot;officer1&quot;]},
+deck_2:{name:&quot;Promenade Deck&quot;, desc:&quot;Deck chairs line the promenade.&quot;, exits:{deck_1:&quot;south&quot;, deck_3:&quot;north&quot;}, items:[], npcs:[]},
+deck_3:{name:&quot;Sun Deck&quot;, desc:&quot;Bright deck with chairs and railings.&quot;, exits:{deck_2:&quot;south&quot;, staircase_2:&quot;down&quot;, observation_lounge:&quot;east&quot;}, items:[], npcs:[&quot;officer2&quot;]},
+staircase_2:{name:&quot;Staircase&quot;, desc:&quot;A connecting staircase between upper and lower decks.&quot;, exits:{hallway_2:&quot;west&quot;, lower_hallway_1:&quot;down&quot;, deck_3:&quot;up&quot;}, items:[], npcs:[]},
+lower_hallway_1:{name:&quot;Lower Hallway&quot;, desc:&quot;Dimly lit, smells of oil.&quot;, exits:{engine_room:&quot;north&quot;, staircase_2:&quot;up&quot;}, items:[], npcs:[]},
+engine_room:{name:&quot;Engine Room&quot;, desc:&quot;Engines rumble loudly.&quot;, exits:{lower_hallway_1:&quot;south&quot;}, items:[&quot;wrench&quot;], npcs:[&quot;engineer&quot;]},
+dining_room:{name:&quot;Grand Dining Room&quot;, desc:&quot;Crystal chandeliers and polished silverware.&quot;, exits:{hallway_1:&quot;south&quot;}, items:[&quot;fork&quot;], npcs:[&quot;waiter&quot;]},
+library:{name:&quot;Library&quot;, desc:&quot;Quiet room with rows of books.&quot;, exits:{hallway_2:&quot;east&quot;}, items:[&quot;old_map&quot;], npcs:[&quot;librarian&quot;]},
+medical_bay:{name:&quot;Medical Bay&quot;, desc:&quot;Beds and medical tools.&quot;, exits:{hallway_2:&quot;south&quot;}, items:[&quot;bandage&quot;], npcs:[&quot;doctor&quot;]},
+ballroom:{name:&quot;Ballroom&quot;, desc:&quot;Glittering chandeliers, empty floor.&quot;, exits:{hallway_2:&quot;south&quot;}, items:[], npcs:[&quot;dancer&quot;]},
+captains_cabin:{name:&quot;Captain's Cabin&quot;, desc:&quot;Maps and charts on the desk.&quot;, exits:{hallway_1:&quot;south&quot;}, items:[], npcs:[&quot;captain&quot;]},
+radio_room:{name:&quot;Radio Room&quot;, desc:&quot;Morse code machine clicks steadily.&quot;, exits:{hallway_1:&quot;west&quot;}, items:[], npcs:[&quot;radio_operator&quot;]},
+observation_lounge:{name:&quot;Observation Lounge&quot;, desc:&quot;Windows surround you, view of the ocean.&quot;, exits:{deck_3:&quot;west&quot;}, items:[], npcs:[&quot;officer3&quot;]}
+};
+
+/* ---------------- NPC Dialogues ---------------- */
+let npcDialogues = {
+passenger2:[&quot;I can't sleep, did you hear that?&quot;, &quot;The ship feels… odd tonight.&quot;],
+passenger3:[&quot;Where is the captain?&quot;, &quot;I hope everything will be okay.&quot;],
+officer1:[&quot;Keep watch on the horizon.&quot;, &quot;Everything seems calm.&quot;],
+officer2:[&quot;All clear on this deck.&quot;, &quot;The sea sparkles tonight.&quot;],
+officer3:[&quot;The observation deck is quiet.&quot;, &quot;Enjoy the view, but stay alert.&quot;],
+engineer:[&quot;Engines are stable for now.&quot;, &quot;Something feels off…&quot;],
+doctor:[&quot;Medicine is ready if needed.&quot;, &quot;Stay calm, everyone.&quot;],
+waiter:[&quot;Dinner is served!&quot;, &quot;Care for some wine?&quot;],
+librarian:[&quot;Shhh… please.&quot;, &quot;These books are rare.&quot;],
+dancer:[&quot;Care to dance?&quot;, &quot;The floor is open tonight.&quot;],
+captain:[&quot;I hope nothing goes wrong tonight.&quot;, &quot;We are on schedule.&quot;],
+radio_operator:[&quot;Morse code steady.&quot;, &quot;No distress signals so far.&quot;]
+};
+
+/* ---------------- Movement ---------------- */
+function move(location){
+    player.location = location;
+    lookAround();
+}
+
+function lookAround(){
+    let loc = locations[player.location];
+    print(`\nYou are in ${loc.name}`);
+    print(loc.desc);
+    if(loc.items.length) print(&quot;Items here: &quot; + loc.items.join(&quot;, &quot;));
+    if(loc.npcs.length) print(&quot;People here: &quot; + loc.npcs.join(&quot;, &quot;));
+    print(&quot;Available commands: move, look, take [item], talk [npc], fight [npc], inventory, silly, sleep&quot;);
+}
+
+function moveMenu(){
+    let loc = locations[player.location];
+    let keys = Object.keys(loc.exits);
+    print(&quot;\nWhere do you want to move?&quot;);
+    keys.forEach((k,i)=&gt;print(` ${String.fromCharCode(65+i)}: ${locations[k].name}`));
+    awaitingMove = true;
+}
+
+/* ---------------- Talking ---------------- */
+function talkTo(npc){
+    if(npcDialogues[npc]) print(npcDialogues[npc][Math.floor(Math.random()*npcDialogues[npc].length)]);
+    else print(npc + &quot; has nothing to say.&quot;);
+}
+
+/* ---------------- Sleep &amp; Calamity ---------------- */
+function sleepSequence(){
+    awaitingSleep=true;
+    print(&quot;\nYou lay down in your cabin… suddenly a noise wakes you.&quot;);
+    print(&quot;The ship shudders. Something is wrong!&quot;);
+    print(&quot;Options: investigate, hide, panic&quot;);
+}
+
+function calamityPath(){
+    awaitingCalamity=true;
+    print(&quot;\nThe ship is creaking violently. Where to go?&quot;);
+    print(&quot;Options: A (Deck), B (Engine Room), C (Talk to NPCs)&quot;);
+}
+
+/* ---------------- Endings ---------------- */
+function endingSafe(reason){ print(`\nENDING: SAFE\n${reason}`); disableInput(); }
+function endingTragic(reason){ print(`\nENDING: TRAGIC\n${reason}`); disableInput(); }
+function endingTrue(){ print(&quot;\nENDING: TRUE ENDING\nYou and Elias survive together, facing both the ship and your past.&quot;); disableInput(); }
+
+function disableInput(){ inputBox.disabled=true; }
+
+/* ---------------- Start Game ---------------- */
+function titleSplash(){ 
+    slowPrint(&quot;===================================&quot;, 10, ()=&gt;{
+    slowPrint(&quot;        THE TITANIC PARABLE        &quot;,10,()=&gt;{
+    slowPrint(&quot;===================================&quot;,10,()=&gt;{
+    print(&quot;Welcome aboard, Tally…\n&quot;);
+    lookAround();
+    })})});
+}
+
+titleSplash();
+
+/* ---------------- Command Handling ---------------- */
+function submitCommand(){
+    let cmd=inputBox.value.trim();
+    inputBox.value=&quot;&quot;;
+    if(awaitingMove){
+        let loc = locations[player.location];
+        let keys = Object.keys(loc.exits);
+        let index = cmd.toUpperCase().charCodeAt(0)-65;
+        if(index&gt;=0 &amp;&amp; index&lt;keys.length){ move(keys[index]); }
+        else print(&quot;Invalid choice.&quot;);
+        awaitingMove=false;
+        return;
+    }
+    if(awaitingSleep){
+        cmd=cmd.toLowerCase();
+        if(cmd==&quot;hide&quot;) endingTragic(&quot;Hiding in fear&quot;);
+        else if(cmd==&quot;panic&quot;) endingTragic(&quot;Panicked into the chaos&quot;);
+        else if(cmd==&quot;investigate&quot;){ print(&quot;You step into the hallways, trying to make sense of the chaos.&quot;); calamityPath(); }
+        else endingTragic(&quot;Frozen in indecision&quot;);
+        awaitingSleep=false;
+        return;
+    }
+    if(awaitingCalamity){
+        cmd=cmd.toUpperCase();
+        if(cmd==&quot;A&quot;){ move(&quot;deck_1&quot;); print(&quot;Chaos reigns on deck. Lifeboats await.&quot;); print(&quot;Do you: A (Take lifeboat), B (Help officer)&quot;); awaitingCalamityChoice=&quot;deck&quot;; }
+        else if(cmd==&quot;B&quot;){ move(&quot;engine_room&quot;); print(&quot;Engines sputter violently.&quot;); print(&quot;Do you: A (Repair engine), B (Flee)&quot;); awaitingCalamityChoice=&quot;engine&quot;; }
+        else if(cmd==&quot;C&quot;){ print(&quot;You gather passengers. Among them, Elias appears…&quot;); move(&quot;deck_3&quot;); fightTrueEnding(&quot;Elias&quot;); awaitingCalamity=false; }
+        else endingTragic(&quot;Lost amidst chaos&quot;);
+        awaitingCalamity=false;
+        return;
+    }
+    if(awaitingCalamityChoice){
+        cmd=cmd.toUpperCase();
+        if(awaitingCalamityChoice===&quot;deck&quot;){
+            if(cmd==&quot;A&quot;) endingSafe(&quot;You escape in a lifeboat!&quot;);
+            else if(cmd==&quot;B&quot;) endingTragic(&quot;Swept away while helping others&quot;);
+            else endingTragic(&quot;Frozen on deck&quot;);
+        }
+        if(awaitingCalamityChoice===&quot;engine&quot;){
+            if(cmd==&quot;A&quot;) endingSafe(&quot;You repair the engine, delaying disaster.&quot;);
+            else endingTragic(&quot;Overcome by heat and smoke&quot;);
+        }
+        awaitingCalamityChoice=false;
+        return;
+    }
+    if(awaitingFight){
+        let f=awaitingFight;
+        cmd=cmd.toLowerCase();
+        if(cmd==&quot;fight&quot;){ let dmg=2+Math.floor(Math.random()*4); f.npcHp-=dmg; print(`You attack ${f.npc} for ${dmg} damage!`);}
+        else if(cmd==&quot;act&quot;){ if(Math.random()&lt;0.5){ f.npcHp-=3; print(`${f.npc} hesitates! 3 damage dealt!`);} else print(`${f.npc} ignores you.`);}
+        else if(cmd==&quot;mercy&quot;){ f.npcHp=0; print(`${f.npc} yields to your mercy.`);}
+        else print(&quot;Invalid action!&quot;); 
+        if(f.npcHp&lt;=0){ print(`You defeated ${f.npc}!`); awaitingFight=null; }
+        else{ let dmg=1+Math.floor(Math.random()*4); player.hp-=dmg; print(`${f.npc} strikes back for ${dmg} damage!`); awaitingFight=f; } 
+        return;
+    }
+    if(awaitingTrueEnding){
+        let f=awaitingTrueEnding;
+        cmd=cmd.toLowerCase();
+        if(cmd==&quot;fight&quot;){ let dmg=3+Math.floor(Math.random()*4); f.npcHp-=dmg; print(`You attack ${f.npc} for ${dmg} damage!`);}
+        else if(cmd==&quot;act&quot;){ if(Math.random()&lt;0.5){ f.npcHp-=5; print(`${f.npc} hesitates! 5 damage inflicted!`);} else print(`${f.npc} resists your words.`);}
+        else if(cmd==&quot;mercy&quot;){ f.npcHp=0; print(`${f.npc} yields to your mercy.`);}
+        else if(cmd==&quot;special&quot;){ if(player.inventory.includes(&quot;letter&quot;)){ print(&quot;You show the old letter. Memories flood back!&quot;); f.npcHp=0;} else print(&quot;No special item available.&quot;);}
+        else print(&quot;Invalid action!&quot;); 
+        if(f.npcHp&lt;=0){ print(`${f.npc} defeated! True ending unlocked.`); endingTrue(); awaitingTrueEnding=null; }
+        else{ let dmg=2+Math.floor(Math.random()*4); player.hp-=dmg; print(`${f.npc} hits back for ${dmg} damage!`); awaitingTrueEnding=f; } 
+        return;
+    }
+    cmd=cmd.toLowerCase();
+    if(cmd==&quot;move&quot;) moveMenu();
+    else if(cmd==&quot;look&quot;) lookAround();
+    else if(cmd==&quot;inventory&quot;) checkInventory();
+    else if(cmd==&quot;silly&quot;) performSillyAction();
+    else if(cmd==&quot;sleep&quot;) sleepSequence();
+    else if(cmd.startsWith(&quot;talk&quot;)){ let npc=cmd.split(&quot; &quot;)[1]; if(npc) talkTo(npc); else print(&quot;Talk to whom?&quot;); }
+    else if(cmd.startsWith(&quot;take&quot;)){ let item=cmd.split(&quot; &quot;)[1]; let loc=locations[player.location]; if(item &amp;&amp; loc.items.includes(item)){ takeItem(item); loc.items=loc.items.filter(x=&gt;x!==item);} else print(&quot;Cannot take that.&quot;); }
+    else if(cmd.startsWith(&quot;fight&quot;)){ let npc=cmd.split(&quot; &quot;)[1]; let loc=locations[player.location]; if(npc &amp;&amp; loc.npcs.includes(npc)) fightNpc(npc); else print(&quot;Cannot fight that.&quot;); }
+    else print(&quot;Unknown command.&quot;);
+}
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+</body>
+</html>
